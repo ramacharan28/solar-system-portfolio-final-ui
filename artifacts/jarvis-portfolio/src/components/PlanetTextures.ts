@@ -294,11 +294,12 @@ export function createPlanetTexture(type: PlanetType): THREE.CanvasTexture {
         b = Math.floor((0.98 + base * 0.02) * 255);
       }
       else {
-        // Dark mysterious shadow planet
-        const base = fbm(nx * 6, ny * 6, 4);
-        r = Math.floor((0.15 + base * 0.12) * 255);
-        g = Math.floor((0.08 + base * 0.08) * 255);
-        b = Math.floor((0.25 + base * 0.15) * 255);
+        // Gorgeous teal/emerald swirling gas giant for SKILLS
+        const warp = fbm(nx * 3.5, ny * 3.5, 4) * 0.2;
+        const finalVal = fbm(nx * 2.0 + warp, ny * 2.0 + warp, 5);
+        r = Math.floor((0.02 + finalVal * 0.1) * 255);
+        g = Math.floor((0.36 + finalVal * 0.3) * 255);
+        b = Math.floor((0.32 + finalVal * 0.25) * 255);
       }
 
       data[idx] = r;
@@ -362,4 +363,44 @@ export function createRingTexture(): THREE.CanvasTexture {
 
 function mix(a: number, b: number, t: number) {
   return a * (1 - t) + b * t;
+}
+
+export function createCloudTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 1024, 512);
+  const imgData = ctx.createImageData(1024, 512);
+  const data = imgData.data;
+
+  for (let y = 0; y < 512; y++) {
+    const lat = (y / 512) * Math.PI;
+    const sinLat = Math.sin(lat);
+    for (let x = 0; x < 1024; x++) {
+      const lon = (x / 1024) * Math.PI * 2;
+      const nx = Math.cos(lon) * sinLat;
+      const ny = Math.cos(lat);
+      const nz = Math.sin(lon) * sinLat;
+
+      const idx = (y * 1024 + x) * 4;
+      
+      // Multi-octave wispy fractal noise for realistic organic cloud patterns
+      const cloudVal = fbm(nx * 5.0, ny * 5.0, 5);
+      
+      // Threshold and scale alpha
+      const alpha = cloudVal > 0.44 ? Math.min(255, Math.floor((cloudVal - 0.44) * 2.8 * 255)) : 0;
+      
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = alpha;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

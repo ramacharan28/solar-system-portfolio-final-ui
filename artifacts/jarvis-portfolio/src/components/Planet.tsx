@@ -1,9 +1,9 @@
 import { useRef, useState, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html, Line } from '@react-three/drei';
 import * as THREE from 'three';
 import type { ModuleType } from '../App';
-import { PlanetType, createPlanetTexture, createRingTexture } from './PlanetTextures';
+import { PlanetType, createPlanetTexture, createRingTexture, createCloudTexture } from './PlanetTextures';
 import { SECTION_LABELS } from '../config/planets';
 
 interface PlanetProps {
@@ -40,18 +40,38 @@ export function Planet({
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const cloudsRef = useRef<THREE.Mesh>(null);
+  const scanRingRef = useRef<THREE.Mesh>(null);
   const angleRef = useRef(initialAngle);
   const [hovered, setHovered] = useState(false);
+  const [isLeft, setIsLeft] = useState(Math.cos(initialAngle) < 0);
 
-  const segments = lowDetail ? 32 : 64;
+  const segments = lowDetail ? 32 : 96; // Increased segments for smoother, realistic spheres
   const texture = useMemo(() => createPlanetTexture(planetType), [planetType]);
   const ringTexture = useMemo(
     () => (planetType === 'ringed' ? createRingTexture() : null),
     [planetType],
   );
+  const cloudTexture = useMemo(
+    () => (planetType === 'earth' ? createCloudTexture() : null),
+    [planetType],
+  );
 
-  // Orbit path calculations - pause orbiting if active/opened to let user read
-  useFrame((_, delta) => {
+  // Boost sizes by 85% globally to make celestial bodies look imposing, giant, and highly realistic
+  const scaledSize = size * 1.85;
+
+  // Generate circular points for thin, realistic, high-fidelity dashed orbits
+  const orbitPoints = useMemo(() => {
+    const pts: [number, number, number][] = [];
+    const segments = lowDetail ? 64 : 144;
+    for (let i = 0; i <= segments; i++) {
+      const theta = (i / segments) * Math.PI * 2;
+      pts.push([Math.cos(theta) * orbitRadius, 0, Math.sin(theta) * orbitRadius]);
+    }
+    return pts;
+  }, [orbitRadius, lowDetail]);
+
+  // Orbit path calculations - pause orbiting if active/opened to let user analyze details
+  useFrame((state, delta) => {
     if (!isActive) {
       angleRef.current += delta * orbitSpeed;
     }
@@ -64,6 +84,12 @@ export function Planet({
       const worldPos = new THREE.Vector3();
       group.getWorldPosition(worldPos);
       reportPosition(worldPos);
+
+      // Reactively compute if the planet is on the left side of the scene
+      const left = group.position.x < 0;
+      if (left !== isLeft) {
+        setIsLeft(left);
+      }
     }
     
     // Smooth planetary rotation
@@ -75,17 +101,21 @@ export function Planet({
       cloudsRef.current.rotation.y += delta * 0.22;
       cloudsRef.current.rotation.x += delta * 0.04;
     }
+    // Spin tactical scanner ring in reverse direction
+    if (scanRingRef.current) {
+      scanRingRef.current.rotation.z -= delta * 0.35;
+    }
   });
 
-  const scale = hovered || isActive ? 1.25 : 1.0;
+  const scale = hovered || isActive ? 1.22 : 1.0;
   const highlight = hovered || isActive;
   const sectionLabel = section ? SECTION_LABELS[section] : 'SCENERY TELEMETRY';
 
   // Customize standard material roughness and metalness based on type
   const [roughness, metalness] = useMemo(() => {
-    if (planetType === 'earth') return [0.35, 0.1];
-    if (planetType === 'gas' || planetType === 'ringed' || planetType === 'uranus' || planetType === 'neptune') return [0.85, 0.0];
-    return [0.75, 0.15]; // rocky planets
+    if (planetType === 'earth') return [0.3, 0.15];
+    if (planetType === 'gas' || planetType === 'ringed' || planetType === 'uranus' || planetType === 'neptune') return [0.8, 0.0];
+    return [0.7, 0.2]; // rocky planets
   }, [planetType]);
 
   // Procedural stats for HUD card
@@ -93,21 +123,28 @@ export function Planet({
     return {
       temp: planetType === 'mercury' ? '430°C' : planetType === 'venus' ? '462°C' : planetType === 'earth' ? '15°C' : planetType === 'mars' ? '-63°C' : planetType === 'gas' ? '-108°C' : '-197°C',
       mass: (size * 10).toFixed(2) + ' E⊕',
-      status: section ? 'NAV-LINKED' : 'AESTHETIC',
+      status: section ? 'NAV-LINKED' : 'SCENERY',
       sector: Math.floor(orbitRadius * 1.5).toString().padStart(2, '0')
     };
   }, [planetType, size, orbitRadius, section]);
 
   return (
     <group>
-      {/* Thin elegant glowing orbit ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[orbitRadius, 0.008, 8, lowDetail ? 96 : 180]} />
-        <meshBasicMaterial color="#00d4ff" transparent opacity={0.12} />
-      </mesh>
+      {/* Dashed elegant glowing orbit line - matches photographic reference */}
+      <Line
+        points={orbitPoints}
+        color="#00f5ff"
+        dashed
+        dashScale={1.0}
+        dashSize={0.28}
+        gapSize={0.2}
+        lineWidth={1.0}
+        transparent
+        opacity={0.42}
+      />
 
       <group ref={groupRef}>
-        {/* Main Planet Sphere */}
+        {/* Main Planet Sphere with high-relief procedural terrain bump mapping */}
         <mesh
           ref={meshRef}
           scale={scale}
@@ -129,67 +166,95 @@ export function Planet({
             }
           }}
         >
-          <sphereGeometry args={[size, segments, segments]} />
+          <sphereGeometry args={[scaledSize, segments, segments]} />
           <meshStandardMaterial
             map={texture}
+            bumpMap={texture}
+            bumpScale={scaledSize * 0.068} // Increased procedural height ridges for rich, physical realism
             roughness={roughness}
             metalness={metalness}
             emissive={color}
-            emissiveIntensity={0.03} // Extremely low emissive so it respects the Sun's light
+            emissiveIntensity={0.02} // subtle light bounce
           />
         </mesh>
 
-        {/* Earth Cloud Layer */}
-        {planetType === 'earth' && (
+        {/* Earth Realistic Cloud Layer */}
+        {planetType === 'earth' && cloudTexture && (
           <mesh ref={cloudsRef} scale={scale * 1.018}>
-            <sphereGeometry args={[size, segments, segments]} />
+            <sphereGeometry args={[scaledSize, segments, segments]} />
             <meshStandardMaterial
-              color="#ffffff"
+              map={cloudTexture}
               transparent
-              opacity={0.3}
+              opacity={0.65}
               depthWrite={false}
               blending={THREE.NormalBlending}
             />
           </mesh>
         )}
 
-        {/* Saturn's Beautiful 3D Rings */}
+        {/* Saturn's Beautiful 3D Rings - supports shadow mapping */}
         {planetType === 'ringed' && ringTexture && (
           <mesh rotation={[Math.PI / 2 - 0.18, 0, 0.05]} scale={scale} castShadow receiveShadow>
-            <ringGeometry args={[size * 1.45, size * 2.85, lowDetail ? 48 : 80]} />
+            <ringGeometry args={[scaledSize * 1.42, scaledSize * 2.8, lowDetail ? 48 : 80]} />
             <meshStandardMaterial
               map={ringTexture}
               side={THREE.DoubleSide}
               transparent
-              depthWrite={false}
-              opacity={0.9}
-              roughness={0.7}
-              metalness={0.1}
+              opacity={0.88}
+              roughness={0.75}
+              metalness={0.05}
             />
           </mesh>
         )}
 
-        {/* Atmosphere Silhouette Glow */}
-        <mesh scale={scale * 1.08}>
-          <sphereGeometry args={[size, 24, 24]} />
+        {/* Active Telemetry Equator Scan Ring */}
+        {highlight && (
+          <mesh ref={scanRingRef} rotation={[Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[scaledSize * scale * 1.12, scaledSize * scale * 1.15, 36]} />
+            <meshBasicMaterial 
+              color="#00ffcc" 
+              transparent 
+              opacity={0.26} 
+              side={THREE.DoubleSide} 
+              blending={THREE.AdditiveBlending}
+            />
+          </mesh>
+        )}
+
+        {/* Atmosphere Volumetric Silhouette Glow - Inner dense scattering layer */}
+        <mesh scale={scale * 1.05}>
+          <sphereGeometry args={[scaledSize, 24, 24]} />
           <meshBasicMaterial
             color={color}
             transparent
-            opacity={highlight ? 0.35 : 0.12}
+            opacity={highlight ? 0.38 : 0.12}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
             side={THREE.BackSide}
           />
         </mesh>
 
-        {/* Hover Highlight Ring */}
+        {/* Atmosphere Volumetric Silhouette Glow - Outer soft volumetric aura */}
+        <mesh scale={scale * 1.14}>
+          <sphereGeometry args={[scaledSize, 20, 20]} />
+          <meshBasicMaterial
+            color={color}
+            transparent
+            opacity={highlight ? 0.18 : 0.04}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            side={THREE.BackSide}
+          />
+        </mesh>
+
+        {/* Hover Double-Glow Highlight Shell */}
         {highlight && (
-          <mesh scale={scale * 1.25}>
-            <sphereGeometry args={[size, 16, 16]} />
+          <mesh scale={scale * 1.2}>
+            <sphereGeometry args={[scaledSize, 16, 16]} />
             <meshBasicMaterial
               color="#00d4ff"
               transparent
-              opacity={0.08}
+              opacity={0.06}
               depthWrite={false}
               blending={THREE.AdditiveBlending}
               side={THREE.BackSide}
@@ -197,81 +262,29 @@ export function Planet({
           </mesh>
         )}
 
-        {/* Futuristic Leader HUD Overlay */}
+        {/* Sleek Floating Section Text Overlay centered directly on top of the planet */}
         <Html 
           center 
-          position={[0, size * scale + 0.5, 0]} 
+          position={[0, 0, 0]} 
           style={{ pointerEvents: 'none' }}
         >
-          <div className="relative font-mono flex items-start select-none" style={{ width: '220px', height: '110px' }}>
-            {/* SVG Connecting leader line (Stark HUD design) */}
-            <svg 
-              className="absolute left-0 bottom-0 pointer-events-none" 
-              style={{
-                width: '100px',
-                height: '75px',
-                transform: 'translate(-30px, -20px)',
-                opacity: highlight ? 0.95 : 0.42,
-                transition: 'opacity 0.25s ease'
-              }}
-              viewBox="0 0 100 75"
-            >
-              {/* Dot on planet */}
-              <circle cx="85" cy="65" r="3" fill="#00ffff" />
-              {/* Leader path */}
-              <path 
-                d="M 20 15 L 60 15 L 85 65" 
-                fill="none" 
-                stroke="#00ffff" 
-                strokeWidth="1.2" 
-                strokeDasharray={highlight ? "0" : "3,3"}
-              />
-            </svg>
-
-            {/* Glowing Holographic Info Box */}
-            <div 
-              style={{
-                position: 'absolute',
-                left: '35px',
-                top: '-15px',
-                transform: highlight ? 'scale(1.04) translateY(-4px)' : 'scale(0.96)',
-                transformOrigin: 'left bottom',
-                transition: 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease',
-                opacity: highlight ? 1.0 : 0.65,
-                width: '170px'
-              }}
-              className="glass-hud p-2.5 rounded border border-cyan-500/20 shadow-[0_0_15px_rgba(0,212,255,0.06)]"
-            >
-              {/* Header */}
-              <div className="flex justify-between items-center border-b border-cyan-500/30 pb-1 mb-1">
-                <span className="text-[10px] font-display font-black tracking-widest text-white glow-text">
-                  {displayName}
-                </span>
-                <span className="text-[7px] text-[#00ffcc] font-mono tracking-wider">
-                  SEC::{stats.sector}
-                </span>
-              </div>
-
-              {/* Section Module Name */}
-              <div className="text-[9px] text-[#00d4ff] font-display font-medium tracking-wider mb-1">
-                {sectionLabel.toUpperCase()}
-              </div>
-
-              {/* Telemetry info (visible on hover) */}
-              <div 
-                className="space-y-[2px] text-[7px] text-cyan-300/80 font-mono border-t border-cyan-500/10 pt-1"
-                style={{
-                  height: highlight ? 'auto' : '0px',
-                  opacity: highlight ? 1 : 0,
-                  overflow: 'hidden',
-                  transition: 'height 0.25s ease, opacity 0.2s ease'
-                }}
-              >
-                <div>TEMP :: {stats.temp}</div>
-                <div>MASS :: {stats.mass}</div>
-                <div>SYNC :: {stats.status}</div>
-              </div>
-            </div>
+          <div 
+            className="select-none pointer-events-auto cursor-pointer group text-[#00ffcc] hover:text-white transition-all duration-300 font-bold tracking-[0.24em]"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (section) onClick();
+            }}
+            style={{
+              fontFamily: "'Orbitron', sans-serif",
+              fontSize: '11.5px',
+              textShadow: highlight ? '0 0 12px rgba(0, 255, 204, 0.95), 0 0 4px rgba(0, 255, 204, 0.5)' : '0 0 8px rgba(0, 255, 204, 0.7)',
+              transform: hovered ? 'scale(1.14) translateY(-2px)' : 'scale(1.0)',
+              transition: 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.25s ease',
+              whiteSpace: 'nowrap',
+              color: highlight ? '#ffffff' : '#00ffcc'
+            }}
+          >
+            {sectionLabel.toUpperCase()}
           </div>
         </Html>
       </group>

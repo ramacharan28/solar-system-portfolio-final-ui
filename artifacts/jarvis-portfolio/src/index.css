@@ -144,57 +144,80 @@
     to bottom,
     rgba(255,255,255,0),
     rgba(255,255,255,0) 50%,
-    rgba(0,0,0,0.15) 50%,
-    rgba(0,0,0,0.15)
+    rgba(0,0,0,0.18) 50%,
+    rgba(0,0,0,0.18)
   );
-  background-size: 100% 3px;
+  background-size: 100% 4px;
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
   pointer-events: none;
-  opacity: 0.22;
+  opacity: 0.25;
 }
 
 .glass-hud {
-  background: linear-gradient(135deg, rgba(0, 12, 35, 0.75), rgba(0, 20, 50, 0.55));
-  border: 1px solid rgba(0, 212, 255, 0.22);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 0 20px rgba(0, 212, 255, 0.08) inset;
+  background: linear-gradient(135deg, rgba(0, 6, 20, 0.55), rgba(0, 12, 35, 0.35));
+  border: 1px solid rgba(0, 212, 255, 0.18);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 25px rgba(0, 212, 255, 0.04) inset;
 }
 
 .hud-nav-btn {
   font-family: 'Orbitron', sans-serif;
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  padding: 4px 10px;
-  color: rgba(0, 212, 255, 0.85);
-  background: rgba(0, 20, 50, 0.5);
-  border: 1px solid rgba(0, 212, 255, 0.25);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  padding: 5px 12px;
+  color: rgba(0, 212, 255, 0.7);
+  background: rgba(0, 8, 25, 0.4);
+  border: 1px solid rgba(0, 212, 255, 0.18);
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .hud-nav-btn:hover {
   color: #fff;
-  border-color: rgba(0, 255, 204, 0.6);
-  box-shadow: 0 0 10px rgba(0, 212, 255, 0.35);
+  border-color: rgba(0, 255, 204, 0.5);
+  box-shadow: 0 0 12px rgba(0, 212, 255, 0.25);
+  background: rgba(0, 212, 255, 0.08);
 }
 
 .hud-nav-btn[data-active='true'] {
   color: #00ffcc;
-  border-color: #00ffcc;
-  background: rgba(0, 80, 100, 0.45);
-  box-shadow: 0 0 12px rgba(0, 255, 204, 0.3);
+  border-color: rgba(0, 255, 204, 0.75);
+  background: rgba(0, 80, 100, 0.25);
+  box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
 }
 
 .glow-text {
-  text-shadow: 0 0 5px currentColor, 0 0 10px currentColor;
+  text-shadow: 0 0 4px currentColor, 0 0 8px currentColor;
 }
 
 .panel-bg {
-  background: linear-gradient(135deg, rgba(0, 10, 30, 0.9), rgba(0, 20, 50, 0.8));
-  border: 1px solid rgba(0, 212, 255, 0.3);
-  box-shadow: 0 0 15px rgba(0, 212, 255, 0.1) inset;
-  backdrop-filter: blur(8px);
+  background: linear-gradient(135deg, rgba(0, 4, 15, 0.45), rgba(0, 8, 25, 0.3));
+  border: 1px solid rgba(0, 212, 255, 0.18);
+  box-shadow: 0 0 25px rgba(0, 212, 255, 0.05) inset, 0 0 15px rgba(0, 212, 255, 0.03);
+  backdrop-filter: blur(14px);
+  position: relative;
+}
+
+/* Glowing Corner Brackets for Spacecraft UI Panels */
+.panel-bg::before,
+.panel-bg::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-color: rgba(0, 212, 255, 0.6);
+  border-style: solid;
+  pointer-events: none;
+  transition: border-color 0.3s ease;
+}
+.panel-bg::before {
+  top: -1px; left: -1px;
+  border-width: 1px 0 0 1px;
+}
+.panel-bg::after {
+  bottom: -1px; right: -1px;
+  border-width: 0 1px 1px 0;
 }
 
 .crt-flicker {
@@ -203,6 +226,94 @@
 @keyframes crt {
   0% { opacity: 0.95; }
   50% { opacity: 1; }
-  100% { opacity: 0.9; }
+  100% { opacity: 0.95; }
 }
+
+/* Cockpit Canopy Overlays */
+.cockpit-canopy {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  border: 18px solid rgba(8, 12, 20, 0.97);
+  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.12) inset, 0 0 40px rgba(0, 0, 0, 0.95) inset;
+  z-index: 10;
+}
+
+/* Cockpit wind-shield curved reflection lines */
+.cockpit-glass-glare {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.015) 0%, rgba(255, 255, 255, 0.005) 30%, transparent 55%, rgba(255, 255, 255, 0.003) 100%);
+  z-index: 9;
+  mix-blend-mode: screen;
+  transition: transform 0.2s cubic-bezier(0.1, 0.8, 0.2, 1);
+}
+
+/* Tactical HUD targeting reticle */
+.hud-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 140px;
+  height: 140px;
+  pointer-events: none;
+  opacity: 0.15;
+  transition: all 0.3s ease;
+  z-index: 5;
+}
+
+.hud-reticle-circle {
+  border: 1px dashed rgba(0, 212, 255, 0.5);
+  border-radius: 50%;
+  position: absolute;
+  inset: 0;
+  animation: spin 45s linear infinite;
+}
+
+.hud-reticle-inner {
+  border: 1px solid rgba(0, 255, 204, 0.3);
+  border-radius: 50%;
+  position: absolute;
+  inset: 22px;
+  animation: spin-reverse 25s linear infinite;
+}
+
+.hud-reticle-crosshair-h {
+  width: 25px;
+  height: 1px;
+  background: rgba(0, 212, 255, 0.6);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.hud-reticle-crosshair-v {
+  width: 1px;
+  height: 25px;
+  background: rgba(0, 212, 255, 0.6);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Custom elegant sci-fi scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 212, 255, 0.01);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(0, 212, 255, 0.18);
+  border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 255, 204, 0.35);
+}
+
 
